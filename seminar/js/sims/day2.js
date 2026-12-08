@@ -51,7 +51,7 @@
         { q: "[Q101] ETCH-03 챔버 압력이 흔들려요. 지금 바로 봐주세요.", free: "이 문의는 긴급한 설비 문제로 보입니다. 카테고리는 긴급이고 장비는 ETCH-03입니다.", json: { category: "긴급", urgent: true, equipment: "ETCH-03" } },
         { q: "[Q102] 예방정비 주기 문서는 어디서 보나요?", free: "문서 안내 문의 같아요. 급하진 않아 보입니다.", json: { category: "문서안내", urgent: false, equipment: null } },
         { q: "[Q103] 신규 입사자 계정 신청 절차 알려 주세요.", free: "절차 안내에 해당해요. 장비 이야기는 없네요.", json: { category: "절차안내", urgent: false, equipment: null } },
-        { q: "[Q104] ESC 전원 알람이 떴어요. 즉시 확인 부탁드립니다.", free: "긴급 문의입니다.", json: { category: "긴급", urgent: false, equipment: null }, trap: true },
+        { q: "[Q104] ESC 전원 알람이 떴어요. 즉시 확인 부탁드립니다.", free: "절차 안내 문의인데 급한 것 같아요.", json: { category: "절차안내", urgent: true, equipment: null }, trap: true },
       ];
       let si = 0, mode = "struct", checkRule = false;
       const outBox = el("pre", { class: "log", style: "white-space:pre-wrap;margin:0" }), parseBox = el("div", { style: "margin-top:6px" }), ruleBox = el("div", { style: "margin-top:6px" });
@@ -71,7 +71,8 @@
         ruleBox.innerHTML = "";
         if (checkRule) {
           if (!parsed) ruleBox.innerHTML = '<span class="small" style="color:var(--muted)">파싱이 안 되면 업무 규칙 검사도 못 합니다.</span>';
-          else if (parsed.category === "긴급" && parsed.urgent === false) ruleBox.innerHTML = '<span class="pill bad">업무 규칙 위반</span> 분류는 ‘긴급’인데 urgent=false → <b>status = review</b> 로 표시해 사람이 봅니다.';
+          else if (!["긴급", "절차안내", "문서안내", "데이터요청"].includes(parsed.category)) ruleBox.innerHTML = '<span class="pill bad">분류값 이상</span> 허용값 밖의 분류 → <b>status = review</b> 로 표시해 사람이 봅니다.';
+          else if (parsed.urgent && parsed.category !== "긴급") ruleBox.innerHTML = '<span class="pill bad">긴급 표시 불일치</span> urgent=true인데 분류가 ‘긴급’이 아님 → <b>status = review</b> 로 표시해 사람이 봅니다.';
           else ruleBox.innerHTML = '<span class="pill ok">업무 규칙 통과</span>';
         }
       }
@@ -80,7 +81,7 @@
         el("option", { value: "free" }, "① 형식 지정 없이 묻기"), el("option", { value: "prompt" }, "② 프롬프트로 ‘JSON으로 줘’"), el("option", { value: "struct", selected: "" }, "③ 구조화 출력(스키마 강제)"));
       const cb = el("input", { type: "checkbox", onchange: (e) => { checkRule = e.target.checked; draw(); } });
       host.append(head("실험 · 같은 문의, 세 가지 받는 법", "설명용 예시"),
-        el("div", { class: "row" }, el("label", {}, "문의"), sel), el("div", { class: "row" }, el("label", {}, "방식"), msel, el("label", {}, cb, " 업무 규칙 검사 (긴급이면 urgent=true)")),
+        el("div", { class: "row" }, el("label", {}, "문의"), sel), el("div", { class: "row" }, el("label", {}, "방식"), msel, el("label", {}, cb, " 업무 규칙 검사 (urgent=true인데 분류가 긴급이 아니면 review)")),
         outBox, parseBox, ruleBox,
         el("div", { class: "small", style: "color:var(--muted);font-size:13px;margin-top:6px" }, "Q104를 ③으로 보고 규칙 검사를 켜 보세요. 형식은 맞는데 값이 모순입니다. 형식 보장 ≠ 값이 맞음."));
       draw();
@@ -91,9 +92,9 @@
   DECK.registerSim("embed", {
     mount(host) {
       const docs = [
-        { id: "SOP-ETCH-004", t: "칠러 인터락 기준", x: 18, y: 24, kw: ["칠러", "인터락", "챔버", "정지", "기준"] },
+        { id: "SOP-ETCH-007_v2.1", t: "칠러·챔버 정지 기준", x: 18, y: 24, kw: ["칠러", "인터락", "챔버", "정지", "기준"] },
         { id: "SOP-ETCH-009", t: "칠러 유량 점검", x: 27, y: 32, kw: ["칠러", "유량", "점검"] },
-        { id: "SOP-ETCH-007", t: "ESC 온도 상한", x: 68, y: 22, kw: ["ESC", "온도", "상한", "PM"] },
+        { id: "SOP-ETCH-021", t: "ESC 온도 상한", x: 68, y: 22, kw: ["ESC", "온도", "상한", "PM"] },
         { id: "SOP-ETCH-011", t: "ESC 세정 주기", x: 77, y: 33, kw: ["ESC", "세정", "주기", "오염"] },
         { id: "MAN-023", t: "주간 PM 체크리스트", x: 20, y: 72, kw: ["PM", "주간", "체크리스트"] },
         { id: "MAN-013", t: "월간 PM 체크리스트", x: 30, y: 80, kw: ["PM", "월간", "체크리스트"] },
@@ -102,7 +103,7 @@
         { id: "EDU-016", t: "신입 교육", x: 50, y: 52, kw: ["교육", "신입"] },
       ];
       const queries = [
-        { q: "칠러가 안 도는 것 같은데 챔버가 멈추는 기준이 뭔가요", gold: "SOP-ETCH-004", x: 20, y: 27, note: "조사가 붙은 말(칠러가·챔버가)은 사전의 ‘칠러’와 글자가 달라 못 찾음" },
+        { q: "칠러가 안 도는 것 같은데 챔버가 멈추는 기준이 뭔가요", gold: "SOP-ETCH-007_v2.1", x: 20, y: 27, note: "조사가 붙은 말(칠러가·챔버가)은 사전의 ‘칠러’와 글자가 달라 못 찾음" },
         { q: "정전척이 더러울 때 얼마나 자주 닦아요", gold: "SOP-ETCH-011", x: 75, y: 31, note: "현장 말(정전척·닦다)과 문서 말(ESC·세정)이 다름" },
         { q: "예방정비는 매주 해야 하나요", gold: "MAN-023", x: 21, y: 70, note: "약어 PM과 ‘예방정비’는 글자가 다름" },
       ];
@@ -136,13 +137,13 @@
         info.innerHTML = `<b>정답</b> ${q.gold} · ${esc(q.note)}`;
         list.innerHTML = "";
         if (zero) list.append(el("div", { class: "pill bad" }, "전 문서 0점 — 아무것도 찾지 못함"));
-        sc.slice(0, 4).forEach((o, i) => list.append(el("div", { class: "bar" }, el("span", { class: "nm", style: "width:150px;font-size:13px;white-space:nowrap" }, (i + 1) + ". " + o.d.id + (o.d.id === q.gold ? " ★" : "")),
-          el("div", { class: "tr" }, el("div", { class: "fl", style: `width:${mode === "kw" ? Math.min(100, o.s * 30) : o.s * 100}%` })), el("span", { class: "pc" }, mode === "kw" ? o.s + "점" : (0.75 + o.s * 0.15).toFixed(3)))));
+        sc.slice(0, 4).forEach((o, i) => list.append(el("div", { class: "bar" }, el("span", { class: "nm", style: "width:185px;font-size:13px;white-space:nowrap" }, (i + 1) + ". " + o.d.id + (o.d.id === q.gold ? " ★" : "")),
+          el("div", { class: "tr" }, el("div", { class: "fl", style: `width:${mode === "kw" ? Math.min(100, o.s * 30) : o.s * 100}%` })), el("span", { class: "pc" }, mode === "kw" ? o.s + "점" : q.gold === "SOP-ETCH-007_v2.1" ? ["0.861", "…", "…", "0.839"][i] : (0.75 + o.s * 0.15).toFixed(3)))));
       }
       const qsel = el("select", { onchange: (e) => { qi = +e.target.value; draw(); } }, queries.map((x, i) => el("option", { value: i }, x.q)));
       const mbtn = (m, t) => el("button", { class: "btn mm" + (mode === m ? " on" : ""), "data-m": m, onclick: () => { mode = m; host.querySelectorAll(".mm").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); draw(); } }, t);
       const cb = el("input", { type: "checkbox", onchange: (e) => { strip = e.target.checked; draw(); } });
-      host.append(head("실험 · 키워드 검색 vs 임베딩(의미) 검색", "점수는 설명용"),
+      host.append(head("실험 · 키워드 검색 vs 임베딩(의미) 검색", "문서 ID·점수는 설명용 · 칠러 질문 실제값: 정답 SOP-ETCH-007_v2.1 1위 0.861, 4위 0.839"),
         el("div", { class: "row" }, el("label", {}, "질문"), qsel),
         el("div", { class: "row" }, mbtn("kw", "키워드(TF-IDF)"), mbtn("emb", "임베딩(의미 지도)"), el("label", {}, cb, " 키워드 쪽 조사 제거해 보기")),
         info,
@@ -173,7 +174,7 @@
       const msel = el("select", { onchange: (e) => { model = e.target.value; draw(); } }, Object.keys(price).map((m) => el("option", { value: m, selected: m === model ? "" : null }, `${m} (입력 $${price[m][0]} / 출력 $${price[m][1]} 백만 토큰당)`)));
       const cb = el("input", { type: "checkbox", onchange: (e) => { batch = e.target.checked; draw(); } });
       host.append(head("계산기 · 내 작업은 얼마일까?", "기본값 = 문의 118건 (실측)"),
-        el("div", { class: "row" }, el("label", {}, "모델"), msel, el("label", {}, cb, " Batch(50% 할인, 24시간 내 처리)")),
+        el("div", { class: "row" }, el("label", {}, "모델"), msel, el("label", {}, cb, " Batch(50% 할인, 대부분 1시간 안 · 24시간 후 만료)")),
         sl("n", "문의 건수", 10, 5000, 10, () => nreq, (v) => (nreq = v)), sl("i", "건당 입력 토큰", 20, 1000, 10, () => tin, (v) => (tin = v)), sl("o", "건당 출력 토큰", 5, 500, 5, () => tout, (v) => (tout = v)),
         out, cmp);
       draw();

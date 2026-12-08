@@ -10,7 +10,8 @@
   DECK.registerSim("attention", {
     mount(host) {
       const toks = ["3호기", "PM이", "끝나서", "그것을"];
-      const W = [[.7, .2, .05, .05], [.35, .5, .1, .05], [.1, .55, .3, .05], [.1, .6, .2, .1]];
+      /* 「그것을」 행은 [3호기 0.70 · PM이 0.20 · 끝나서 0.10]. 앞쪽 단어 행은 설명용 숫자(앞 단어만 봄) */
+      const W = [[1, 0, 0, 0], [.3, .7, 0, 0], [.15, .35, .5, 0], [.7, .2, .1, 0]];
       let sel = 3, timer = null;
       const wrap = el("div", { style: "position:relative;padding-top:78px" });
       const svg = svgEl("svg"); svg.style.cssText = "position:absolute;left:0;top:0;width:100%;height:78px;overflow:visible";
@@ -29,16 +30,16 @@
         const cx = (c) => c.offsetLeft + c.offsetWidth / 2;
         cols.forEach((c, j) => {
           c._b.className = "btn" + (j === sel ? " on" : "");
-          c._l.textContent = j === sel ? "(나 자신 " + Math.round(W[sel][j] * 100) + "%)" : Math.round(W[sel][j] * 100) + "%";
+          c._l.textContent = j === sel ? "(보는 자리)" : (W[sel][j]).toFixed(2);
           c._l.style.color = j === sel ? "var(--muted)" : "var(--accent2)";
-          if (j === sel) return;
+          if (j === sel || !W[sel][j]) return;
           const x1 = cx(cols[sel]), x2 = cx(c), dx = Math.abs(x2 - x1), y = 74, cy = y - 20 - dx * 0.22;
           svg.append(svgEl("path", { d: `M${x1},${y} Q${(x1 + x2) / 2},${cy} ${x2},${y}`, fill: "none", stroke: "var(--accent)", "stroke-width": 1 + W[sel][j] * 12, opacity: 0.25 + W[sel][j] * 0.75, "stroke-linecap": "round" }));
         });
-        note.innerHTML = sel === 3 ? "‘<b>그것을</b>’은 ‘<b>PM이</b>’에 가장 큰 가중치(60%)를 줍니다 → <b>그것 = PM</b>. 문장 속 모든 단어와의 관련도를 계산해 뜻을 읽습니다." : `‘${esc(toks[sel])}’ 단어가 뜻을 정할 때 다른 단어를 얼마나 참고하는지 보여 줍니다. 단어를 눌러 바꿔 보세요.`;
+        note.innerHTML = sel === 3 ? "‘<b>그것을</b>’ 자리는 ‘<b>3호기</b>’에 가장 큰 가중치(0.70)를 줍니다 → <b>그것 = 3호기</b>, 그래서 ‘가동했다’의 대상이 3호기로 이어집니다. ‘다시’·‘가동했다’는 아직 나오지 않은 토큰이라 보지 않습니다." : `‘${esc(toks[sel])}’ 단어가 뜻을 정할 때 다른 단어를 얼마나 참고하는지 보여 줍니다. 단어를 눌러 바꿔 보세요.`;
       }
       function stop() { clearInterval(timer); timer = null; }
-      host.append(head("애니메이션 · 어텐션: 단어마다 ‘누구를 볼지’ 계산", "가중치는 설명용 숫자"), wrap, note,
+      host.append(head("애니메이션 · 어텐션: 「3호기 PM이 끝나서 그것을 다시 가동했다」", "가중치는 설명용 예시"), wrap, note,
         el("div", { class: "row" }, el("button", { class: "btn pri", onclick: () => { stop(); timer = setInterval(() => { sel = (sel + 1) % 4; draw(); }, 1400); } }, "▶ 자동 재생"), el("button", { class: "btn", onclick: stop }, "■ 멈춤")));
       setTimeout(draw, 30);
       return stop;

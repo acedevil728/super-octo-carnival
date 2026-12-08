@@ -7,8 +7,10 @@
   /* 1) 다음 토큰 뽑기 ------------------------------------------------------ */
   DECK.registerSim("nexttoken", {
     mount(host) {
-      const cands = [["확인", 3.0], ["점검", 2.5], ["교체", 2.0], ["재가동", 1.6], ["보고", 1.2], ["바나나", -1.5]];
-      let T = 1.0, text = "3호기 PM이 끝나서 그것을", counts = {};
+      const START = "CMP 공정에서";
+      /* 후보 확률(예시): 슬러리 42% · 연마 31% · 패드 9% · 그 밖의 후보 18% → 로짓은 ln(p)로 두어 T=1에서 그대로 나옴 */
+      const cands = [["슬러리", Math.log(0.42)], ["연마", Math.log(0.31)], ["패드", Math.log(0.09)], ["그 밖의 후보", Math.log(0.18)]];
+      let T = 1.0, text = START, counts = {};
       const barsBox = el("div"), sentence = el("div", { class: "msg", style: "font-size:18px" }), hist = el("div", { class: "small", style: "color:var(--muted);font-size:14px" });
       const tv = el("span", { class: "val" }, "1.0");
       const probs = () => { const ex = cands.map(([, l]) => Math.exp(l / T)); const s = ex.reduce((a, b) => a + b, 0); return ex.map((x) => x / s); };
@@ -22,14 +24,14 @@
         hist.textContent = n ? "뽑기 기록(" + n + "회): " + cands.map(([w]) => (counts[w] ? w + " " + counts[w] : "")).filter(Boolean).join(" · ") : "아직 뽑지 않았습니다.";
       }
       host.append(
-        head("실험 · 다음 토큰은 ‘확률’로 뽑힌다", "사실 조회가 아니라 확률 추첨"),
+        head("실험 · 다음 토큰은 ‘확률’로 뽑힌다", "「CMP 공정에서」 다음 · 확률 숫자는 예시"),
         sentence, barsBox,
         el("div", { class: "row" }, el("label", {}, "Temperature"), range(0.2, 2.5, 0.1, 1, (v) => { T = v; tv.textContent = v.toFixed(1); draw(); }), tv,
-          el("span", { class: "small", style: "color:var(--muted);font-size:13px" }, "낮음=늘 비슷한 답 / 높음=엉뚱한 단어도 섞임")),
+          el("span", { class: "small", style: "color:var(--muted);font-size:13px" }, "낮음=확률 높은 후보 위주(매번 비슷한 답) / 높음=낮은 확률 후보도 고름. AI Studio 기본값 1")),
         el("div", { class: "row" },
           el("button", { class: "btn pri", onclick: () => { const i = sample(); text += " " + cands[i][0]; counts[cands[i][0]] = (counts[cands[i][0]] || 0) + 1; draw(); } }, "한 토큰 뽑기"),
           el("button", { class: "btn", onclick: () => { for (let k = 0; k < 20; k++) { const i = sample(); counts[cands[i][0]] = (counts[cands[i][0]] || 0) + 1; } draw(); } }, "20번 뽑아 보기"),
-          el("button", { class: "btn", onclick: () => { text = "3호기 PM이 끝나서 그것을"; counts = {}; draw(); } }, "초기화")),
+          el("button", { class: "btn", onclick: () => { text = START; counts = {}; draw(); } }, "초기화")),
         hist);
       draw();
     },
@@ -77,36 +79,36 @@
     },
   });
 
-  /* 3) 프롬프트 층쌓기 ----------------------------------------------------- */
+  /* 3) 프롬프트 층쌓기 (0~4층 문구와 실측 요지) ------------------------------ */
   DECK.registerSim("promptlayers", {
     mount(host) {
+      const MEMO = "[장비팀 주간회의록 - 8월 1주차]\n(회의록 7줄은 앞 슬라이드)";
+      const ROLE = "너는 반도체 장비팀 파트장이다.";
+      const CTX = "내일 아침 팀장 보고에 쓸 자료다.\n팀장은 설비 가동률에 영향을 주는 리스크를 가장 궁금해한다.";
+      const FMT = "형식:\n- 핵심 3줄 요약\n- 결정사항 표 (안건 | 결정 | 비고)\n- 액션아이템 목록 (담당자와 기한 포함)";
+      const CON = "제약:\n- 회의록에 없는 내용을 추가하지 마\n- 담당자나 기한이 불명확하면 '확인 필요'로 표기해\n- 존댓말 보고체로 써줘";
       const layers = [
-        { n: "0층 · 한 줄", add: "회의록을 요약해줘.", out: "3호기 PM 일정과 알람 대응을 논의했고 다음 주에 다시 모이기로 했습니다.", warn: "누가·언제·무엇을 해야 하는지 알 수 없음", bad: [] },
-        { n: "1층 · 역할", add: "너는 반도체 장비팀 팀장을 돕는 업무 보조야.", out: "[팀장님 보고용] 3호기 PM 일정과 알람 대응을 논의했으며, 후속 일정 조율이 필요합니다.", warn: "말투는 바뀌었지만 내용은 여전히 막연함", bad: [] },
-        { n: "2층 · 맥락", add: "팀장은 설비 가동률에 관심이 있고, 이번 회의는 3호기 PM 일정 논의야.", out: "3호기 PM이 8월에 진행되어 가동률 손실이 예상되며, 야간 알람 3건은 PM 후 재점검합니다.", warn: "관점이 맞춰졌지만 바로 쓸 형식은 아님", bad: [] },
-        { n: "3층 · 형식", add: "형식: 결정사항 / 액션아이템(담당·기한) 표로 출력.", out: "table", warn: "표가 되었지만 회의록에 없는 담당·기한이 지어내졌음(빨간 칸)", bad: ["김OO", "8/2(금)", "박OO", "8/14(목)"] },
-        { n: "4층 · 제약", add: "제약: 회의록에 없는 담당·기한은 ‘확인 필요’로 쓰고 절대 추측하지 마.", out: "table2", warn: "모르는 칸이 ‘확인 필요’로 드러남 → 사람이 확인할 자리가 생김", bad: [] },
+        { n: "0층 · 한 줄", prompt: "다음 회의록을 요약해줘.\n" + MEMO, out: "네 묶음 요약 (묶음 수는 실행마다 다름)", warn: "읽는 사람이 정해지지 않았습니다", bad: [] },
+        { n: "1층 · 역할", prompt: ROLE + "\n팀장 보고용으로 다음 회의록을 요약해줘.\n" + MEMO, out: "보고체로 바뀜. 실행에 따라 「목요일(8/X)」 같은 자리 표시 날짜가 생김", warn: "말투는 바뀌었지만 무엇을 앞에 둘지는 정해지지 않았습니다", bad: [] },
+        { n: "2층 · 맥락", prompt: ROLE + "\n" + CTX + "\n다음 회의록을 요약해줘.\n" + MEMO, out: "가동률 리스크(3호기 PM 지연, 2라인 파티클, 4호기 펌프)가 맨 앞으로", warn: "관점이 맞춰졌지만 바로 쓸 형식은 아닙니다", bad: [] },
+        { n: "3층 · 형식", prompt: ROLE + "\n" + CTX + "\n다음 회의록을 요약해줘.\n" + FMT + "\n" + MEMO, out: "3줄 요약 + 결정사항 표 + 액션아이템. 회의록에 없는 담당·기한이 생김: ", hl: ["ASAP", "8/2(금)"], warn: "형식은 지켰지만 회의록에 없는 담당·기한(ASAP, 8/2(금))이 지어졌습니다", bad: [] },
+        { n: "4층 · 제약", prompt: ROLE + "\n" + CTX + "\n다음 회의록을 요약해줘.\n" + FMT + "\n" + CON + "\n" + MEMO, out: "담당이 없는 항목이 「확인 필요」로 표시됨. 보고체 유지", warn: "모르는 칸이 ‘확인 필요’로 드러남 → 사람이 확인할 자리가 생깁니다", bad: [] },
       ];
       let lv = 0;
-      const promptBox = el("div", { class: "log", style: "max-height:150px;white-space:pre-wrap" }), outBox = el("div", { class: "msg a", style: "margin:0" }), warn = el("div", { style: "margin-top:6px" });
+      const promptBox = el("div", { class: "log", style: "max-height:330px;min-height:330px;white-space:pre-wrap;font-size:13px;line-height:1.45" }), outBox = el("div", { class: "msg a", style: "margin:0;font-size:18px" }), warn = el("div", { style: "margin-top:8px" });
       const btns = el("div", { class: "row" });
-      function tbl(vals, flags) {
-        const rows = [["PM 일정 확정", vals[0], vals[1]], ["알람 3건 재점검", vals[2], vals[3]]];
-        return "<table class='tbl' style='font-size:14px;width:100%'><tr><th>액션아이템</th><th>담당</th><th>기한</th></tr>" + rows.map((r) => "<tr>" + r.map((c, i) => `<td${i && flags && flags.includes(c) ? ' class="hl-bad"' : ""}>${esc(c)}</td>`).join("") + "</tr>").join("") + "</table>";
-      }
       function draw() {
         btns.innerHTML = "";
         layers.forEach((l, i) => btns.append(el("button", { class: "btn" + (i === lv ? " on" : ""), onclick: () => { lv = i; draw(); } }, l.n)));
-        promptBox.textContent = layers.slice(0, lv + 1).map((l) => l.add).join("\n");
         const L = layers[lv];
-        if (L.out === "table") outBox.innerHTML = tbl(["김OO", "8/2(금)", "박OO", "8/14(목)"], L.bad);
-        else if (L.out === "table2") outBox.innerHTML = tbl(["확인 필요", "확인 필요", "확인 필요", "8/14 (회의록 기재)"], []);
-        else outBox.textContent = L.out;
+        promptBox.textContent = L.prompt;
+        outBox.innerHTML = esc(L.out) + (L.hl ? L.hl.map((h) => `<span class="hl-bad">${esc(h)}</span>`).join(" ") : "");
         warn.innerHTML = `<span class="pill ${lv === 4 ? "ok" : lv === 3 ? "bad" : "warn"}">${lv === 4 ? "개선" : lv === 3 ? "위험" : "한계"}</span> ${esc(L.warn)}`;
       }
-      host.append(head("실험 · 프롬프트를 한 층씩 쌓아 보기", "설명용 예시 출력"), btns,
-        el("div", { class: "small", style: "color:var(--muted);font-size:13px" }, "입력 프롬프트"), promptBox,
-        el("div", { class: "small", style: "color:var(--muted);font-size:13px;margin-top:6px" }, "모델 출력 예시"), outBox, warn);
+      host.append(head("실험 · 프롬프트를 한 층씩 쌓아 보기", "실측 요지 (실행마다 다름)"), btns,
+        el("div", { style: "display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start" },
+          el("div", {}, el("div", { class: "small", style: "color:var(--muted);font-size:13px" }, "입력 프롬프트"), promptBox),
+          el("div", {}, el("div", { class: "small", style: "color:var(--muted);font-size:13px" }, "모델 출력 (실측 요지)"), outBox, warn)));
       draw();
     },
   });

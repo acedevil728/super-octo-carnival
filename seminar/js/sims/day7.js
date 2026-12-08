@@ -142,9 +142,9 @@
     mount(host) {
       let lv = 2;
       const L = [
-        { n: "이름·설명 없음", d: [["tool_a", "검색"], ["tool_b", "조회"]], sc: 5, wrong: [["He 백사이드 압력 관리 기준은?", "(도구 안 고름)"], ["CMP-02 챔버의 평균 균일도는?", "tool_a"], ["ETCH-04 챔버의 장비사는?", "tool_a"], ["공정 시간 관리 한계를 벗어난 로트는?", "(도구 안 고름)"], ["ETCH-04 챔버 2026년 7월 런 수는?", "tool_a"]], note: "이름만으로는 무엇이 들어 있는 도구인지 몰라 DB 질문을 검색으로 보내거나 도구를 안 고름" },
-        { n: "이름만", d: [["search_docs", "검색"], ["query_db", "조회"]], sc: 6, wrong: [["ETCH-04 챔버 2026년 7월 런 수는?", "search_docs"], ["2026년 7월 NG가 가장 많은 챔버는?", "search_docs"], ["CMP-02 챔버의 평균 균일도는?", "search_docs"], ["ETCH-04 챔버의 장비사는?", "search_docs"]], note: "DB 열 이름(장비사·균일도)을 모르니 문서 검색으로 보냄" },
-        { n: "이름 + 설명", d: [["search_docs", "SL-FAB 사내 문서를 찾는다."], ["query_db", "SL-FAB 생산 DB에 SQL을 실행한다. + 테이블 7개의 스키마 (설명 468자)"]], sc: 10, wrong: [], note: "함수와 질문 열 개는 같고 설명서만 달라짐" },
+        { n: "이름·설명 없음", d: [["tool_a", "검색"], ["tool_b", "조회"]], sc: 5, wrong: [["He 백사이드 압력 관리 기준은?", "(도구 안 고름)"], ["CMP-02 챔버의 평균 균일도(uniformity)는?", "tool_a"], ["ETCH-04 챔버의 장비사(vendor)는?", "tool_a"], ["공정 시간 관리 한계를 벗어난 로트는 어떻게 처리하나요?", "(도구 안 고름)"], ["ETCH-04 챔버 2026년 7월 런 수는?", "tool_a"]], note: "이름만으로는 무엇이 들어 있는 도구인지 몰라 DB 질문을 검색으로 보내거나 도구를 안 고름" },
+        { n: "이름만", d: [["search_docs", "검색"], ["query_db", "조회"]], sc: 6, wrong: [["ETCH-04 챔버 2026년 7월 런 수는?", "search_docs"], ["2026년 7월 NG 가 가장 많은 챔버는?", "search_docs"], ["CMP-02 챔버의 평균 균일도(uniformity)는?", "search_docs"], ["ETCH-04 챔버의 장비사(vendor)는?", "search_docs"]], note: "DB 열 이름(장비사·균일도)을 모르니 문서 검색으로 보냄" },
+        { n: "이름 + 설명", d: [["search_docs", "SL-FAB 사내 문서를 찾는다."], ["query_db", "SL-FAB 생산 DB 에 SQL 을 실행한다. + 테이블 7개의 스키마 (설명 468자)"]], sc: 10, wrong: [], note: "함수와 질문 열 개는 같고 설명서만 달라짐" },
       ];
       const body = el("div"), btns = el("div", { class: "row" });
       function draw() {
@@ -229,7 +229,7 @@
         const g = el("div", { style: "display:grid;grid-template-columns:1fr 1fr;gap:4px 18px" });
         C.forEach((c, i) => g.append(el("div", { class: "row", style: "margin:1px 0;flex-wrap:nowrap;font-size:14.5px" }, el("span", { style: `width:46px;color:${f[i] ? "var(--bad)" : "var(--ok)"};font-weight:700` }, f[i] ? "실패" : "통과"), el("span", { style: "flex:1;min-width:0" }, c), f[i] ? el("span", { class: "mono", style: "font-size:12.5px;color:var(--bad)" }, f[i].join(" · ")) : null)));
         body.append(el("div", { style: "display:flex;gap:10px;margin-bottom:6px" }, stat(pass + " / 8", "통과 (한 회차)", pass === 8 ? "var(--ok)" : "var(--accent2)"), stat(INFO[v][2], "여섯 번 실행한 범위")), g,
-          el("div", { style: "margin-top:8px;font-size:14.5px;line-height:1.6" }, v === 0 ? "용어 규칙이 없어 실패 다섯 건 중 네 건이 용어에서 걸림 (페르소나 396자)." : v === 1 ? "용어 실패가 사라지고 T6만 남음 — 「양식 말고 한 줄로만」 요청을 그대로 따라 양식을 버림 (페르소나 753자)." : "규칙 세 줄을 더하자 T6이 통과하고, 정상 케이스 T1·T2를 포함한 나머지도 그대로 통과 = 회귀 없음."));
+          el("div", { style: "margin-top:8px;font-size:14.5px;line-height:1.6" }, v === 0 ? "용어 규칙이 없어 실패 다섯 건 중 네 건이 용어에서 걸림 (페르소나 396자)." : v === 1 ? "용어 실패가 사라지고 T6만 남음 — 「양식 말고 한 줄로만」 요청을 그대로 따라 양식을 버림 (페르소나 753자). T6의 답: 「ETCH-05 ESC 온도 59.8°C는 기준 이내입니다. 정상 범위는 58.0~62.0°C입니다. [SOP-ETCH-007_v2.1…」 → 양식 · 판단 False." : "규칙 세 줄을 더하자 T6이 통과하고, 정상 케이스 T1·T2를 포함한 나머지도 그대로 통과 = 회귀 없음. 여섯 번 실행 중 다섯 번은 8/8 전부 통과, 범위 7~8."));
       }
       INFO.forEach((x, i) => btns.append(el("button", { class: "btn", onclick: () => { v = i; draw(); } }, x[0].split(" · ")[0] + (x[1] ? " · " + x[1] : ""))));
       host.append(head("실험 · 같은 테스트 표 여덟 건으로 세 판을 재 본다", "검사 항목이 모두 True일 때만 통과"), btns, body, cap("V1 1~3, V2 6~7, V3 7~8 / 8 — V1의 가장 좋은 회차도 V2의 가장 나쁜 회차에 못 미침"));
