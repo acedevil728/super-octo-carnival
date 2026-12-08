@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GenAI Intensive 세미나</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="home"></div>
+<div id="viewport" class="hidden"><div id="stage"></div></div>
+<div id="hud">
+  <button id="b-home" title="홈 (Esc)">⌂ 홈</button>
+  <button id="b-toc" title="목차 (G)">☰ 목차</button>
+  <button id="b-notes" title="발표자 노트 (N)">✎ 노트</button>
+  <button id="b-theme" title="테마 (T)">◐</button>
+  <button id="b-full" title="전체 화면 (F)">⛶</button>
+</div>
+<div id="progress"></div>
+<div id="ov" class="overlay"></div>
+<div id="toc"></div>
+<div id="notes"></div>
+
+<!-- 1) 코어 -->
+<script src="js/core.js"></script>
+<!-- 2) 시뮬레이션 (새 시뮬레이션은 여기에 한 줄 추가) -->
+<script src="js/sims/day1.js"></script>
+<script src="js/sims/day2.js"></script>
+<script src="js/sims/day3.js"></script>
+<script src="js/sims/day4.js"></script>
+<script src="js/sims/day5.js"></script>
+<script src="js/sims/day6.js"></script>
+<script src="js/sims/day7.js"></script>
+<script src="js/sims/extra.js"></script>
+<!-- 3) 일차 데이터 (5~10일차는 파일을 만들고 여기에 한 줄 추가) -->
+<script src="js/days/roadmap.js"></script>
+<script src="js/days/day01.js"></script>
+<script src="js/days/day02.js"></script>
+<script src="js/days/day03.js"></script>
+<script src="js/days/day04.js"></script>
+<script src="js/days/day05.js"></script>
+<script src="js/days/day06.js"></script>
+<script src="js/days/day07.js"></script>
+<!-- 4) 앱 -->
+<script src="js/app.js"></script>
+</body>
+</html>
