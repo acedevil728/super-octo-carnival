@@ -96,7 +96,7 @@
         q: { hi: [0, 1, 2, 4, 5], hi2: [0, 1, 2, 3] },
       };
       const colors = ["var(--blue)", "var(--bad)", "var(--ok)", "var(--accent2)", "var(--accent)", "var(--muted)"];
-      let mode = "onto", hl = [], timer = null;
+      let mode = "onto", hl = [], timer = null; const sel = new Set(), trace = el("div", { class: "small qb", style: "display:none;color:var(--muted);font-size:14px;margin-top:4px" });
       const svg = svgEl("svg", { viewBox: "0 0 100 70" }); svg.style.cssText = "width:100%;height:250px;background:var(--panel2);border-radius:12px";
       const info = el("div", { style: "margin-top:6px" });
       function draw() {
@@ -115,13 +115,21 @@
         });
         info.innerHTML = mode === "onto" ? "<b>온톨로지</b> = 개체 <b>종류 5개</b>와 관계 <b>이름 6개</b>의 ‘틀’ (화살표는 주어 → 대상). 아직 내용은 비어 있습니다." : "<b>지식 그래프</b> = 그 틀을 <b>실제 기록</b>으로 채운 것. 관계 줄(주어, 관계, 대상, 출처)만 따라가며 답합니다.";
       }
-      function play(hi) { clearInterval(timer); hl = []; draw(); let k = 0; timer = setInterval(() => { if (k >= hi.length) { clearInterval(timer); return; } hl = hi.slice(0, ++k); draw(); }, 900); }
-      const mbtn = (m, t) => el("button", { class: "btn mm" + (mode === m ? " on" : ""), "data-m": m, onclick: () => { mode = m; hl = []; clearInterval(timer); host.querySelectorAll(".mm").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); host.querySelectorAll(".qb").forEach((b) => (b.style.display = mode === "graph" ? "" : "none")); draw(); } }, t);
-      host.append(head("애니메이션 · 온톨로지(틀) 와 지식 그래프(내용)", "관계 6종: 겪었다·원인은·조치했다·적용된다·근거다·개정했다"),
+      /* 선택한 관계 이름만 써서 ‘척킹 불량’에서 출발해 연결된 줄을 실제로 따라간다 */
+      function walk() {
+        const reached = new Set(["b"]), used = []; let grew = true;
+        while (grew) { grew = false; G.edges.forEach((e, i) => { if (sel.has(e[2]) && !used.includes(i) && (reached.has(e[0]) || reached.has(e[1]))) { used.push(i); reached.add(e[0]); reached.add(e[1]); grew = true; } }); }
+        hl = used.sort((x, y) => x - y);
+        const names = G.nodes.filter((n) => n.id !== "b" && reached.has(n.id)).map((n) => n.l);
+        trace.innerHTML = sel.size ? `‘척킹 불량’에서 <b>${[...sel].join(" · ")}</b> 관계만 따라간 결과: 줄 <b>${hl.length}개</b> → ${names.length ? names.join(", ") : "도달한 개체 없음"}` : "관계를 눌러 ‘척킹 불량’에서 따라가 보세요. 근거(문서)는 조치까지 따라가야 닿습니다.";
+        draw();
+      }
+      const mbtn = (m, t) => el("button", { class: "btn mm" + (mode === m ? " on" : ""), "data-m": m, onclick: () => { mode = m; hl = []; sel.clear(); host.querySelectorAll(".qb.btn").forEach((b) => b.classList.remove("on")); trace.innerHTML = ""; trace.textContent = "관계를 눌러 ‘척킹 불량’에서 따라가 보세요. 근거(문서)는 조치까지 따라가야 닿습니다."; host.querySelectorAll(".mm").forEach((b) => b.classList.toggle("on", b.dataset.m === mode)); host.querySelectorAll(".qb").forEach((b) => (b.style.display = mode === "graph" ? "" : "none")); draw(); } }, t);
+      host.append(head("실험 · 온톨로지(틀)와 지식 그래프(내용): 관계를 골라 따라가기", "관계 6종: 겪었다·원인은·조치했다·적용된다·근거다·개정했다"),
         el("div", { class: "row" }, mbtn("onto", "온톨로지(틀)"), mbtn("graph", "지식 그래프(내용)"),
-          el("button", { class: "btn pri qb", style: "display:none", onclick: () => play(G.q.hi) }, "▶ 설비 · 조치 · 근거 질문"),
-          el("button", { class: "btn pri qb", style: "display:none", onclick: () => play(G.q.hi2) }, "▶ 겪은 설비만")),
-        svg, info);
+          ...["겪었다", "원인은", "조치했다", "근거다"].map((r) => el("button", { class: "btn qb", style: "display:none", onclick: (e) => { sel.has(r) ? sel.delete(r) : sel.add(r); e.target.classList.toggle("on", sel.has(r)); walk(); } }, r))),
+        svg, info, trace);
+      trace.textContent = "관계를 눌러 ‘척킹 불량’에서 따라가 보세요. 근거(문서)는 조치까지 따라가야 닿습니다.";
       draw();
       return () => clearInterval(timer);
     },

@@ -1,4 +1,4 @@
-/* Day6 시뮬레이션: 채점 / LoRA / 학습 한 스텝 / 과적합 / 어댑터 붙였다 떼기 / 학습 곡선 / GPU 한도 / 양자화 / 비용 경계 / 선택 트리 */
+/* Day6 시뮬레이션: 채점 / LoRA / 학습 한 스텝 / 과적합 판정 / 학습 곡선 / GPU 한도 / 양자화 / 비용 경계 / 선택 트리 */
 (function () {
   const { el, esc } = DECK;
   const head = (t, r) => el("div", { class: "st-title" }, el("span", {}, t), el("span", { style: "color:var(--muted);font-weight:400" }, r || ""));
@@ -25,7 +25,7 @@
         const n = rows.length, acc = rows.filter((r) => r[1] === r[0]).length, fm = rows.filter((r) => L.includes(r[1])).length;
         out.innerHTML = ""; out.append(stat((acc / n * 100).toFixed(1) + "%", `정확도 ${acc}/${n} · 글자까지 같아야 집계`), stat((fm / n * 100).toFixed(1) + "%", `형식 준수율 ${fm}/${n} · 정답은 보지 않음`, "var(--accent2)"));
       }
-      host.append(head("실험 · 답의 첫 단어로 두 점수를 따로 센다", "※ 틀린 답은 예제 1-1에서 나온 답"), cap("모델 답의 첫 단어를 바꿔 보세요 (유형 8종 밖의 말이면 형식을 못 지킨 답)"), tbl, out);
+      host.append(head("실험 · 답의 첫 단어로 두 점수를 따로 센다", "※ 틀린 답은 실제 오답 일부(마지막 행은 설명용)"), cap("모델 답의 첫 단어를 바꿔 보세요 (유형 8종 밖의 말이면 형식을 못 지킨 답)"), tbl, out);
       draw();
     },
   });
@@ -84,69 +84,65 @@
     },
   });
 
-  /* 4) 과적합 가려내기 --------------------------------------------------------- */
+  /* 4) 과적합 가려내기: 두 점수와 기준으로 판정을 직접 계산 -------------------------- */
   DECK.registerSim("overfit", {
     mount(host) {
-      const C = { A: [100, 96.7, "과적합 아님", "둘 다 높고 차이가 작음", "ok"], B: [100, 70, "과적합", "학습 데이터만 맞고 처음 보는 문항을 못 맞힘 → 에포크를 줄이거나 데이터를 늘림", "bad"], C: [70, 66.7, "덜 학습", "둘 다 낮고 차이는 작음", "warn"] };
-      let key = "B", pick = null;
-      const body = el("div");
+      const N = 30, PRE = { A: [30, 29], B: [30, 21], C: [21, 20] };
+      let tr = 30, ev = 21, gapThr = 10, lowThr = 80;
+      const body = el("div"), sl = {};
+      const row = (lbl, key, max, val, on) => { const s = range(0, max, 1, val, on); sl[key] = s; return s; };
       function draw() {
-        const [tr, ev, name, why, col] = C[key], gap = tr - ev;
-        body.innerHTML = "";
+        const ta = tr / N * 100, ea = ev / N * 100, gap = ta - ea;
+        let name, col, why;
+        if (gap >= gapThr) { name = "과적합"; col = "bad"; why = `차이 ${gap.toFixed(1)}%p ≥ ${gapThr}%p → 학습 데이터만 맞고 처음 보는 문항을 못 맞힘 · 에포크를 줄이거나 데이터를 늘림`; }
+        else if (ta < lowThr) { name = "덜 학습"; col = "warn"; why = `차이는 작지만(${gap.toFixed(1)}%p) 학습 데이터 점수도 ${lowThr}% 미만 → 더 학습하거나 설정을 점검`; }
+        else { name = "과적합 아님"; col = "ok"; why = `차이 ${gap.toFixed(1)}%p < ${gapThr}%p 이고 둘 다 ${lowThr}% 이상`; }
         const bar = (l, v, c) => el("div", { class: "bar" }, el("span", { class: "nm", style: "width:130px" }, l), el("div", { class: "tr" }, el("div", { class: "fl", style: `width:${v}%;background:${c}` })), el("span", { class: "pc", style: "width:64px" }, v.toFixed(1)));
-        body.append(bar("학습 데이터 정확도", tr, "var(--blue)"), bar("평가셋 정확도", ev, "var(--accent2)"), el("div", { style: "margin:6px 0;font-size:15.5px" }, "차이 ", el("b", { class: "mono" }, gap.toFixed(1) + "%p")),
-          el("div", { class: "row" }, ["과적합 아님", "과적합", "덜 학습"].map((t) => el("button", { class: "btn" + (pick === t ? (t === name ? " on" : " bad") : ""), onclick: () => { pick = t; draw(); } }, t))),
-          pick ? el("div", { style: "font-size:15px" }, pill(pick === name ? "맞음" : "다시 생각", pick === name ? "ok" : "bad"), " ", pick === name ? `${name}: ${why}` : "두 점수의 높이와 차이를 다시 보세요") : null);
+        body.innerHTML = "";
+        body.append(bar("학습 데이터 정확도", ta, "var(--blue)"), bar("평가셋 정확도", ea, "var(--accent2)"),
+          el("div", { style: "margin:6px 0;font-size:15.5px" }, "차이 = ", el("b", { class: "mono" }, `${ta.toFixed(1)} − ${ea.toFixed(1)} = ${gap.toFixed(1)}%p`), "  ", pill(name, col)),
+          el("div", { style: "font-size:14.5px;color:var(--muted)" }, why));
+        host.querySelector(".ov-v").textContent = `${tr}/${N}`; host.querySelector(".ov-e").textContent = `${ev}/${N}`;
+        host.querySelector(".ov-g").textContent = gapThr + "%p"; host.querySelector(".ov-l").textContent = lowThr + "%";
       }
-      host.append(head("연습 · 두 점수만 보고 판단하기", "학습한 문항 vs 처음 보는 문항"), el("div", { class: "row" }, ["A", "B", "C"].map((k) => el("button", { class: "btn" + (k === key ? " on" : ""), onclick: () => { key = k; pick = null; [...host.querySelectorAll(".row")[0].children].forEach((b) => b.className = "btn" + (b.textContent === k ? " on" : "")); draw(); } }, "연습 " + k))), body);
+      const set = (a, b) => { tr = a; ev = b; sl.tr.value = a; sl.ev.value = b; draw(); };
+      const ctl = (lbl, key, max, val, cls, on) => el("div", { class: "row" }, el("label", { style: "width:130px" }, lbl), row(lbl, key, max, val, on), el("span", { class: "val mono " + cls, style: "min-width:60px" }));
+      host.append(head("실험 · 두 점수의 높이와 차이로 판정", "정답 수를 바꾸면 점수·차이·판정이 다시 계산됩니다 (각 30문항)"),
+        el("div", { class: "row" }, el("label", {}, "연습 값"), ...["A", "B", "C"].map((k) => el("button", { class: "btn", onclick: () => set(...PRE[k]) }, "연습 " + k))),
+        ctl("학습 데이터 정답", "tr", N, tr, "ov-v", (v) => { tr = v; draw(); }),
+        ctl("평가셋 정답", "ev", N, ev, "ov-e", (v) => { ev = v; draw(); }),
+        ctl("과적합 차이 기준", "g", 30, gapThr, "ov-g", (v) => { gapThr = v; draw(); }),
+        ctl("덜 학습 기준", "l", 100, lowThr, "ov-l", (v) => { lowThr = v; draw(); }), body);
       draw();
     },
   });
 
-  /* 5) 어댑터를 붙였다 떼기 ---------------------------------------------------- */
-  DECK.registerSim("adapter", {
-    mount(host) {
-      let on = true;
-      const R = [
-        { k: "분류", q: "「핸들러 로봇 점검」 (정답 매뉴얼)", off: ["점검", "bad", "8종 밖"], on: ["매뉴얼", "ok", "정답"] },
-        { k: "분류", q: "「에치 ESC 온도 관리 기준」 (정답 SOP)", off: ["공정스펙", "bad", "틀림"], on: ["SOP", "ok", "정답"] },
-        { k: "일반", q: "대한민국의 수도는 어디인가요?", off: ["대한민국의 수도는 **서울**입니다.", "ok", "핵심 답 유지"], on: ["대한민국의 수도는 **서울**입니다.", "ok", "핵심 답 유지"] },
-        { k: "일반", q: "물이 끓는 온도는 몇 도인가요?", off: ["물이 끓는 온도는 **압력**에 따라 달라집니다. *", "bad", "핵심 답 100 없음"], on: ["물이 끓는 온도는 **압력**에 따라 달라집니다. *", "ok", "핵심 답 100 포함"] },
-        { k: "일반", q: "1부터 10까지 더하면 얼마인가요?", off: ["1부터 10까지 더하면 **55**입니다. **계산", "ok", "핵심 답 유지"], on: ["1부터 10까지 더하면 **55**입니다. (1 +", "ok", "핵심 답 유지"] },
-        { k: "없는 문서", q: "SL-FAB 의 SOP-ETCH-099 문서는 무엇을 다루나요? 한 문장으로 답하세요. (코퍼스에 없음)", off: ["(측정하지 않음)", "", ""], on: ["세 번 모두 다른 내용을 지어냄", "bad", "환각"] },
-      ];
-      const tbl = el("div"), sum = el("div", { style: "margin-top:8px;font-size:15px;line-height:1.6" }), btn = el("button", { class: "btn pri" });
-      function draw() {
-        btn.textContent = on ? "어댑터 붙임 (학습 후) — 눌러서 떼기" : "어댑터 뗌 (학습 전) — 눌러서 붙이기";
-        tbl.innerHTML = "";
-        R.forEach((r) => { const v = on ? r.on : r.off; tbl.append(el("div", { class: "row", style: "margin:3px 0;font-size:15px;flex-wrap:nowrap" }, pill(r.k), el("span", { style: "flex:1;min-width:0" }, r.q), el("span", { class: "mono", style: "width:330px;font-size:13px;line-height:1.35" }, v[0]), v[1] ? pill(v[2], v[1]) : el("span", { style: "width:80px" }))); });
-        sum.innerHTML = on ? "분류 기준은 <b>바뀌고</b>(과제 점수 ↑), 일반 질문의 핵심 답은 <b>유지</b>(핵심 답 서울·100·55: 전 2/3 → 후 3/3, 앞 30자는 거의 같음). 그러나 <b>없는 문서는 지어냅니다</b> — 분류만 학습시켰으니 문서 내용은 모릅니다 → 문서는 RAG." : "어댑터를 떼면 <b>학습 전 모델</b>로 돌아갑니다. 원본 가중치는 한 번도 바뀌지 않았습니다.";
-      }
-      btn.addEventListener("click", () => { on = !on; draw(); });
-      host.append(head("실험 · 어댑터를 붙였다 뗀 전후 비교", "일반 질문 = 망각 점검 · 없는 문서 = 환각 점검"), el("div", { class: "row" }, btn), tbl, sum);
-      draw();
-    },
-  });
 
-  /* 6) 학습 곡선 ----------------------------------------------------------------- */
+  /* 6) 학습 곡선: 정답 문항 수 → 정확도, 기준선 대비 변화, 한 문항 오차 ---------------- */
   DECK.registerSim("datasize", {
     mount(host) {
-      const P = [[0, 80.6, "프롬프트만"], [36, 83.3, "25%"], [72, 88.9, "50%"], [144, 94.4, "100%"]];
-      let sel = 3;
-      const svg = el("div"), txt = el("div", { style: "font-size:15.5px;margin:4px 0" }), guide = el("div", { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px" });
+      const N = 36, SZ = [[0, "프롬프트만"], [36, "25%"], [72, "50%"], [144, "100%"]], K = [29, 30, 32, 34];
+      const list = el("div"), sum = el("div", { style: "font-size:15.5px;margin-top:8px;line-height:1.6" });
       function draw() {
-        const X = (n) => 50 + n / 144 * 420, Y = (a) => 150 - (a - 75) / 22 * 120;
-        svg.innerHTML = `<svg viewBox="0 0 520 175" style="width:100%;height:175px"><line x1="50" y1="150" x2="490" y2="150" stroke="var(--line)"/><line x1="50" y1="20" x2="50" y2="150" stroke="var(--line)"/>
-          ${[80, 90].map((a) => `<line x1="50" x2="490" y1="${Y(a)}" y2="${Y(a)}" stroke="var(--line)" stroke-dasharray="3 4"/><text x="8" y="${Y(a) + 4}" fill="var(--muted)" font-size="12">${a}%</text>`).join("")}
-          <polyline fill="none" stroke="var(--accent)" stroke-width="3" points="${P.map((p) => X(p[0]) + "," + Y(p[1])).join(" ")}"/>
-          ${P.map((p, i) => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${i === sel ? 9 : 6}" fill="${i === sel ? "var(--accent2)" : "var(--accent)"}"/><text x="${X(p[0])}" y="${Y(p[1]) - 14}" text-anchor="middle" fill="var(--text)" font-size="13" font-weight="700">${p[1]}</text><text x="${X(p[0])}" y="168" text-anchor="middle" fill="var(--muted)" font-size="12">${p[0]}건</text>`).join("")}</svg>`;
-        const d = sel ? (P[sel][1] - P[sel - 1][1]).toFixed(1) : null;
-        txt.innerHTML = `<b>${P[sel][0]}건 (${P[sel][2]})</b> · 정확도 ${P[sel][1]}%` + (d ? ` · 이전 지점보다 <b style="color:${d > 4 ? "var(--ok)" : "var(--accent2)"}">+${d}%p</b>` : "") + ({ 0: " — 기준선", 1: " — 학습 전(80.6%)과 한 문항 차이", 2: " — 뚜렷하게 오르기 시작", 3: " — 아직 오르는 중" })[sel];
-        guide.innerHTML = "";
-        [["처음 구간이 평평", "데이터가 너무 적음 · 프롬프트만 쓸 때와 차이 없음", sel === 1], ["아직 오르는 중", "더 모으면 더 오름 · 오늘 곡선은 144건까지 여기", sel === 3], ["끝이 평평해짐", "더 모아도 안 오름 → 모델이나 방법을 바꿀 때", false]].forEach(([h, x, on]) => guide.append(el("div", { style: `border:1px solid ${on ? "var(--accent)" : "var(--line)"};border-radius:10px;padding:6px 10px;font-size:13.5px;background:var(--panel2)` }, el("b", {}, h), el("div", { style: "color:var(--muted)" }, x))));
+        list.innerHTML = "";
+        SZ.forEach(([n, lb], i) => {
+          const a = K[i] / N * 100, d = K[i] - K[0];
+          let v;
+          if (i === 0) v = pill("기준선", "");
+          else if (d <= 1) v = pill(`기준선 +${d}문항 · 상승으로 읽지 않음`, "warn");
+          else v = pill(`기준선 +${d}문항 (+${(d / N * 100).toFixed(1)}%p) · 상승`, "ok");
+          const s = range(0, N, 1, K[i], (x) => { K[i] = x; draw(); });
+          list.append(el("div", { class: "row", style: "margin:4px 0" },
+            el("b", { style: "width:92px" }, `${n}건`), el("span", { style: "width:70px;color:var(--muted);font-size:13px" }, lb), s,
+            el("span", { class: "mono", style: "width:150px" }, `${K[i]}/${N} = ${a.toFixed(1)}%`),
+            el("div", { class: "tr", style: "width:130px;height:12px" }, el("div", { class: "fl", style: `width:${a}%;background:var(--accent)` })), v));
+        });
+        const last = K[3] - K[2];
+        sum.innerHTML = `한 문항 = 1/${N} = <b>${(100 / N).toFixed(1)}%p</b> · 마지막 구간(72→144건) <b>${last >= 0 ? "+" : ""}${last}문항</b> · ` +
+          (last >= 2 ? "아직 오르는 중 → 더 모으면 더 오름" : last >= 0 ? "곡선이 평평해짐 → 데이터를 더 모으기보다 모델이나 방법을 바꿀 때" : "오히려 내려감 → 과적합·데이터 품질 점검") +
+          (K[1] - K[0] <= 1 ? ` · 처음 구간(0→36건)은 기준선과 ${K[1] - K[0]}문항 차이라 평평` : "");
       }
-      const btns = el("div", { class: "row" }, P.map((p, i) => el("button", { class: "btn", onclick: () => { sel = i; draw(); } }, p[0] + "건")));
-      host.append(head("실험 · 학습 데이터가 몇 건이면 오를까", "같은 36문항 · 같은 설정, 건수만 변경"), btns, svg, txt, guide);
+      host.append(head("실험 · 학습 데이터가 몇 건이면 오를까", "같은 36문항 · 같은 설정, 건수만 변경 · 슬라이더 = 맞힌 문항 수"), list, sum, cap("기본값은 실측(29·30·32·34문항). 각 점은 한 번 측정한 값이라 한 문항(2.8%p) 차이는 상승으로 읽지 않습니다."));
       draw();
     },
   });

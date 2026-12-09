@@ -1,4 +1,4 @@
-/* Day1 시뮬레이션: 다음 토큰 / 컨텍스트 / 프롬프트 층쌓기 / 에이전트 루프 */
+/* Day1 시뮬레이션: 다음 토큰 / 컨텍스트 / 에이전트 루프 */
 (function () {
   const { el, esc } = DECK;
   const head = (t, r) => el("div", { class: "st-title" }, el("span", {}, t), el("span", { style: "color:var(--muted);font-weight:400" }, r || ""));
@@ -75,40 +75,6 @@
           el("button", { class: "btn on", id: "hbtn", onclick: (e) => { withHist = !withHist; e.target.className = "btn " + (withHist ? "on" : ""); e.target.textContent = withHist ? "이전 대화 함께 보냄 (ON)" : "이전 대화 안 보냄 (OFF)"; draw(); } }, "이전 대화 함께 보냄 (ON)")),
         chat, info, gauge,
         el("div", { class: "small", style: "color:var(--muted);font-size:13px;margin-top:4px" }, "ON: 질문마다 앞 대화를 통째로 다시 보내 입력이 계속 불어납니다. OFF: 싸지만 ‘그게’, ‘방금’ 같은 말을 이해하지 못합니다."));
-      draw();
-    },
-  });
-
-  /* 3) 프롬프트 층쌓기 (0~4층 문구와 실측 요지) ------------------------------ */
-  DECK.registerSim("promptlayers", {
-    mount(host) {
-      const MEMO = "[장비팀 주간회의록 - 8월 1주차]\n(회의록 7줄은 앞 슬라이드)";
-      const ROLE = "너는 반도체 장비팀 파트장이다.";
-      const CTX = "내일 아침 팀장 보고에 쓸 자료다.\n팀장은 설비 가동률에 영향을 주는 리스크를 가장 궁금해한다.";
-      const FMT = "형식:\n- 핵심 3줄 요약\n- 결정사항 표 (안건 | 결정 | 비고)\n- 액션아이템 목록 (담당자와 기한 포함)";
-      const CON = "제약:\n- 회의록에 없는 내용을 추가하지 마\n- 담당자나 기한이 불명확하면 '확인 필요'로 표기해\n- 존댓말 보고체로 써줘";
-      const layers = [
-        { n: "0층 · 한 줄", prompt: "다음 회의록을 요약해줘.\n" + MEMO, out: "네 묶음 요약 (묶음 수는 실행마다 다름)", warn: "읽는 사람이 정해지지 않았습니다", bad: [] },
-        { n: "1층 · 역할", prompt: ROLE + "\n팀장 보고용으로 다음 회의록을 요약해줘.\n" + MEMO, out: "보고체로 바뀜. 실행에 따라 「목요일(8/X)」 같은 자리 표시 날짜가 생김", warn: "말투는 바뀌었지만 무엇을 앞에 둘지는 정해지지 않았습니다", bad: [] },
-        { n: "2층 · 맥락", prompt: ROLE + "\n" + CTX + "\n다음 회의록을 요약해줘.\n" + MEMO, out: "가동률 리스크(3호기 PM 지연, 2라인 파티클, 4호기 펌프)가 맨 앞으로", warn: "관점이 맞춰졌지만 바로 쓸 형식은 아닙니다", bad: [] },
-        { n: "3층 · 형식", prompt: ROLE + "\n" + CTX + "\n다음 회의록을 요약해줘.\n" + FMT + "\n" + MEMO, out: "3줄 요약 + 결정사항 표 + 액션아이템. 회의록에 없는 담당·기한이 생김: ", hl: ["ASAP", "8/2(금)"], warn: "형식은 지켰지만 회의록에 없는 담당·기한(ASAP, 8/2(금))이 지어졌습니다", bad: [] },
-        { n: "4층 · 제약", prompt: ROLE + "\n" + CTX + "\n다음 회의록을 요약해줘.\n" + FMT + "\n" + CON + "\n" + MEMO, out: "담당이 없는 항목이 「확인 필요」로 표시됨. 보고체 유지", warn: "모르는 칸이 ‘확인 필요’로 드러남 → 사람이 확인할 자리가 생깁니다", bad: [] },
-      ];
-      let lv = 0;
-      const promptBox = el("div", { class: "log", style: "max-height:330px;min-height:330px;white-space:pre-wrap;font-size:13px;line-height:1.45" }), outBox = el("div", { class: "msg a", style: "margin:0;font-size:18px" }), warn = el("div", { style: "margin-top:8px" });
-      const btns = el("div", { class: "row" });
-      function draw() {
-        btns.innerHTML = "";
-        layers.forEach((l, i) => btns.append(el("button", { class: "btn" + (i === lv ? " on" : ""), onclick: () => { lv = i; draw(); } }, l.n)));
-        const L = layers[lv];
-        promptBox.textContent = L.prompt;
-        outBox.innerHTML = esc(L.out) + (L.hl ? L.hl.map((h) => `<span class="hl-bad">${esc(h)}</span>`).join(" ") : "");
-        warn.innerHTML = `<span class="pill ${lv === 4 ? "ok" : lv === 3 ? "bad" : "warn"}">${lv === 4 ? "개선" : lv === 3 ? "위험" : "한계"}</span> ${esc(L.warn)}`;
-      }
-      host.append(head("실험 · 프롬프트를 한 층씩 쌓아 보기", "실측 요지 (실행마다 다름)"), btns,
-        el("div", { style: "display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start" },
-          el("div", {}, el("div", { class: "small", style: "color:var(--muted);font-size:13px" }, "입력 프롬프트"), promptBox),
-          el("div", {}, el("div", { class: "small", style: "color:var(--muted);font-size:13px" }, "모델 출력 (실측 요지)"), outBox, warn)));
       draw();
     },
   });
