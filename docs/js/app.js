@@ -98,16 +98,18 @@
       const d = dayByN(n);
       const r = DECK.roadmap.find((x) => x.n === n) || { n, title: "준비 중", desc: "" };
       const ready = !!d;
+      const tk = (DECK.tracks || {})[r.track] || null;
       const title = ready ? d.title : r.title;
       const desc = ready ? d.subtitle : r.desc;
       const meta = ready ? `${slidesOf(d).length}장 · 시뮬레이션 ${countSims(d)}개` : "예고 · 추후 추가";
-      cards.push(`<div class="dcard ${ready ? "" : "soon"} ${r.agent ? "agent" : ""}" data-n="${n}" ${ready ? "" : 'aria-disabled="true"'}>
+      cards.push(`<div class="dcard ${ready ? "" : "soon"} ${tk ? "tracked" : ""}" ${tk ? `style="--tc:${tk.color}"` : ""} data-n="${n}" ${ready ? "" : 'aria-disabled="true"'}>
         <span class="badge">${ready ? "열기" : "준비 중"}</span>
-        <div class="dn">DAY ${String(n).padStart(2, "0")}</div><h3>${esc(title)}</h3><p>${inline(desc || "")}</p><div class="meta">${meta}</div></div>`);
+        <div class="dn">DAY ${String(n).padStart(2, "0")}${tk ? ` · ${tk.label}` : ""}</div><h3>${esc(title)}</h3><p>${inline(desc || "")}</p><div class="meta">${meta}</div></div>`);
     }
     home.innerHTML = `<div class="hero"><div class="kicker">GENAI INTENSIVE · 세미나 자료</div>
       <h1>LLM에서 에이전트까지,<br>10일 여정의 지도</h1>
       <p>Agent가 궁금하지만 아직 낯선 분들을 위한 안내서입니다. 매 일차는 <b>개념 → 직접 만져 보는 시뮬레이션 → 다음 일차로의 연결</b> 순서로 이어지고, 앞 일차의 개념이 뒤 일차의 에이전트로 쌓여 갑니다.</p></div>
+      <div class="tracks">${Object.values(DECK.tracks || {}).map((k) => `<span class="trk" style="--tc:${k.color}"><i></i>${k.label}</span>`).join("")}</div>
       <div class="path">${cards.join("")}</div>
       <div class="legend">조작: <kbd>←</kbd> <kbd>→</kbd> 슬라이드 이동 · <kbd>G</kbd> 목차 · <kbd>N</kbd> 발표자 노트 · <kbd>F</kbd> 전체 화면 · <kbd>T</kbd> 테마 · <kbd>Esc</kbd> 홈 · 숫자 <kbd>1</kbd>~<kbd>9</kbd> 일차 바로가기</div>`;
     home.querySelectorAll(".dcard:not(.soon)").forEach((c) => c.addEventListener("click", () => go(+c.dataset.n, 0)));

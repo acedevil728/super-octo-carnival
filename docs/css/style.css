@@ -158,7 +158,9 @@ pre.code{margin:0;background:var(--code);color:#d6e2ff;border:1px solid var(--li
 .dcard .meta{margin-top:10px;font-size:13px;color:var(--accent2)}
 .dcard.soon{opacity:.55;cursor:default}.dcard.soon:hover{transform:none;border-color:var(--line)}
 .dcard .badge{position:absolute;top:14px;right:14px;font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
-.dcard.agent{border-color:rgba(251,191,36,.5)}
+.dcard.tracked{border-color:var(--tc);border-left-width:5px}.dcard.tracked .dn{color:var(--tc)}
+#home .tracks{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px;font-size:14px;color:var(--muted)}
+#home .trk{display:inline-flex;align-items:center;gap:7px}#home .trk i{width:12px;height:12px;border-radius:4px;background:var(--tc)}
 #home .legend{margin-top:26px;color:var(--muted);font-size:14px;line-height:1.7}
 #home kbd,#toc kbd,#notes kbd{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 7px;font-family:var(--mono);font-size:.9em}
 .hidden{display:none!important}
