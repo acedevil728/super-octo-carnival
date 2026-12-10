@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -8,17 +8,21 @@
 </head>
 <body>
 <div id="home"></div>
-<div id="viewport" class="hidden"><div id="stage"></div></div>
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="side-top"><select id="daysel" aria-label="일차 선택"></select></div>
+    <nav id="idx"></nav>
+  </aside>
+  <div id="viewport"><div id="stage"></div></div>
+</div>
+<button id="b-side" title="목차 접기/펼치기 (G)" aria-label="목차 접기/펼치기" class="hidden"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 <div id="hud">
   <button id="b-home" title="홈 (Esc)">⌂ 홈</button>
-  <button id="b-toc" title="목차 (G)">☰ 목차</button>
   <button id="b-notes" title="발표자 노트 (N)">✎ 노트</button>
   <button id="b-theme" title="테마 (T)">◐</button>
   <button id="b-full" title="전체 화면 (F)">⛶</button>
 </div>
 <div id="progress"></div>
-<div id="ov" class="overlay"></div>
-<div id="toc"></div>
 <div id="notes"></div>
 
 <!-- 1) 코어 -->
@@ -32,6 +36,7 @@
 <script src="js/sims/day6.js"></script>
 <script src="js/sims/day7.js"></script>
 <script src="js/sims/day8.js"></script>
+<script src="js/sims/day9.js"></script>
 <script src="js/sims/extra.js"></script>
 <!-- 3) 일차 데이터 (9~10일차는 파일을 만들고 여기에 한 줄 추가) -->
 <script src="js/days/roadmap.js"></script>
@@ -43,6 +48,7 @@
 <script src="js/days/day06.js"></script>
 <script src="js/days/day07.js"></script>
 <script src="js/days/day08.js"></script>
+<script src="js/days/day09.js"></script>
 <!-- 4) 앱 -->
 <script src="js/app.js"></script>
 </body>

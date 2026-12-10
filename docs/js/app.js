@@ -14,6 +14,17 @@
   }
   const dayByN = (n) => DECK.days.find((d) => d.n === n);
 
+  /* 터미널 표기: 프롬프트(❯ $)와 줄 끝 주석(# …)만 색을 입힌다 */
+  function termHtml(src) {
+    return esc(src).split("\n").map((ln) => {
+      let m = ln.match(/^(\s*)([$❯])(\s)(.*)$/);
+      if (m) ln = `${m[1]}<span class="pr">${m[2]}</span>${m[3]}${m[4]}`;
+      m = ln.match(/^(.*\S)(\s+)(#\s.*)$/);
+      if (m) ln = `${m[1]}${m[2]}<span class="cm">${m[3]}</span>`;
+      return ln;
+    }).join("\n");
+  }
+
   /* ---------- 블록 렌더 ---------- */
   function rBlocks(blocks, ctx) { return blocks.map((x) => rBlock(x, ctx)).join(""); }
   function rBlock(x, ctx) {
@@ -29,7 +40,7 @@
       }
       case "table":
         return `<table class="blk tbl" ${st}><thead><tr>${x.head.map((h) => `<th>${inline(h)}</th>`).join("")}</tr></thead><tbody>${x.rows.map((r) => `<tr>${r.map((c) => `<td>${inline(String(c))}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-      case "code": return `<pre class="blk code" ${st}><code>${esc(x.x)}</code></pre>`;
+      case "code": return `<pre class="blk code" ${st}><code>${termHtml(x.x)}</code></pre>`;
       case "stats":
         return `<div class="blk stats" ${st}>${x.items.map((s) => `<div class="stat"><div class="n">${inline(s.n)}</div><div class="l">${inline(s.l)}</div></div>`).join("")}</div>`;
       case "steps":
@@ -129,7 +140,8 @@
     const m = location.hash.match(/^#\/d(\d+)\/(\d+)/);
     const showSlides = !!(m && dayByN(+m[1]));
     $("#home").classList.toggle("hidden", showSlides);
-    $("#viewport").classList.toggle("hidden", !showSlides);
+    $("#app").classList.toggle("hidden", !showSlides);
+    bSide.classList.toggle("hidden", !showSlides);
     closeOverlays();
     if (showSlides) { cur = { n: +m[1], i: +m[2] - 1 }; renderSlide(); fit(); }
     else { cur = null; renderHome(); }
@@ -142,33 +154,42 @@
     lastDir = d; go(cur.n, ni);
   }
 
-  /* ---------- 목차 ---------- */
-  function buildToc() {
-    const t = $("#toc");
-    if (!cur) { t.innerHTML = ""; return; }
+  /* ---------- 좌측 목차 패널 ---------- */
+  const side = $("#side"), idx = $("#idx"), daysel = $("#daysel"), bSide = $("#b-side");
+  function buildIndex() {
+    if (!cur) return;
     const day = dayByN(cur.n);
-    const slides = slidesOf(day);
-    let h = `<h3>일차 선택</h3><div class="dayrow">${DECK.days.map((d) => `<button data-d="${d.n}" class="${d.n === cur.n ? "cur" : ""}">Day ${d.n}</button>`).join("")}</div><h3>DAY ${day.n} · ${esc(day.title)}</h3>`;
-    slides.forEach((s, i) => {
+    daysel.innerHTML = DECK.days.map((d) => `<option value="${d.n}"${d.n === cur.n ? " selected" : ""}>Day ${d.n} · ${esc(d.title)}</option>`).join("") + `<option value="home">홈 · 전체 지도</option>`;
+    idx.innerHTML = slidesOf(day).map((s, i) => {
+      if (s.layout === "section") return `<a data-i="${i}" class="sec${i === cur.i ? " cur" : ""}">${esc(s.tag ? s.tag + " · " + s.title : s.title)}</a>`;
       const lbl = s.layout === "cover" ? "표지" : s.title;
-      h += `<a data-i="${i}" class="${s.layout === "section" ? "sec " : ""}${i === cur.i ? "cur" : ""}">${s.layout === "section" ? "" : `<span class="small">${i + 1}.</span> `}${esc(lbl)}</a>`;
-    });
-    t.innerHTML = h;
-    t.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => { go(cur.n, +a.dataset.i); }));
-    t.querySelectorAll(".dayrow button").forEach((b) => b.addEventListener("click", () => go(+b.dataset.d, 0)));
-    const c = t.querySelector("a.cur"); if (c && $("#toc").classList.contains("show")) c.scrollIntoView({ block: "center" });
+      return `<a data-i="${i}" class="${i === cur.i ? "cur" : ""}"><span class="no">${i + 1}</span>${esc(lbl)}</a>`;
+    }).join("");
+    const c = idx.querySelector("a.cur"); if (c) c.scrollIntoView({ block: "nearest" });
   }
-  function updateToc() { buildToc(); }
-  function toggleToc() { if (!cur) return; const s = $("#toc").classList.toggle("show"); $("#ov").classList.toggle("show", s); if (s) buildToc(); }
-  function closeOverlays() { $("#toc").classList.remove("show"); $("#ov").classList.remove("show"); }
+  idx.addEventListener("click", (e) => { const a = e.target.closest("a"); if (a && cur) go(cur.n, +a.dataset.i); });
+  daysel.addEventListener("change", () => { if (daysel.value === "home") location.hash = "#/"; else go(+daysel.value, 0); daysel.blur(); });
+  function updateToc() { buildIndex(); }
+  function setSide(open) {
+    side.classList.toggle("closed", !open);
+    try { localStorage.setItem("deck-side", open ? "1" : "0"); } catch (e) {}
+  }
+  function toggleSide() { setSide(side.classList.contains("closed")); }
+  function closeOverlays() {}
   function toggleNotes() { $("#notes").classList.toggle("show"); }
+  (function initSide() {
+    let v = null; try { v = localStorage.getItem("deck-side"); } catch (e) {}
+    side.classList.toggle("closed", v === "0" || (v == null && innerWidth < 900));
+  })();
 
   /* ---------- 화면 맞춤 ---------- */
   function fit() {
-    const s = Math.min(innerWidth / 1280, innerHeight / 720);
-    stage.style.setProperty("--s", s);
+    const v = $("#viewport");
+    if (!v.clientWidth) return;
+    stage.style.setProperty("--s", Math.min(v.clientWidth / 1280, v.clientHeight / 720));
   }
   addEventListener("resize", fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe($("#viewport"));
 
   /* ---------- 입력 ---------- */
   addEventListener("keydown", (e) => {
@@ -181,11 +202,11 @@
     else if (k === "ArrowLeft" || k === "PageUp") { e.preventDefault(); step(-1); }
     else if (k === "Home") go(cur.n, 0);
     else if (k === "End") go(cur.n, slidesOf(dayByN(cur.n)).length - 1);
-    else if (k === "g" || k === "G") toggleToc();
+    else if (k === "g" || k === "G") toggleSide();
     else if (k === "n" || k === "N") toggleNotes();
     else if (k === "f" || k === "F") toggleFull();
     else if (k === "t" || k === "T") toggleTheme();
-    else if (k === "Escape") { if ($("#toc").classList.contains("show")) closeOverlays(); else location.hash = "#/"; }
+    else if (k === "Escape") location.hash = "#/";
   });
   let tx = null;
   addEventListener("touchstart", (e) => { tx = e.touches[0].clientX; }, { passive: true });
@@ -204,11 +225,10 @@
   try { const th = localStorage.getItem("deck-theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
 
   $("#b-home").onclick = () => (location.hash = "#/");
-  $("#b-toc").onclick = toggleToc;
+  bSide.onclick = toggleSide;
   $("#b-notes").onclick = toggleNotes;
   $("#b-theme").onclick = toggleTheme;
   $("#b-full").onclick = toggleFull;
-  $("#ov").onclick = closeOverlays;
   addEventListener("hashchange", route);
   route();
 })();
