@@ -118,7 +118,7 @@
         <div class="dn">DAY ${String(n).padStart(2, "0")}${tk ? ` · ${tk.label}` : ""}</div><h3>${esc(title)}</h3><p>${inline(desc || "")}</p><div class="meta">${meta}</div></div>`);
     }
     home.innerHTML = `<div class="hero"><div class="kicker">GENAI INTENSIVE · 세미나 자료</div>
-      <h1>LLM에서 에이전트까지,<br>9일 여정의 지도</h1>
+      <h1>LLM에서 에이전트까지,<br>10일 여정의 지도</h1>
       <p>Agent가 궁금하지만 아직 낯선 분들을 위한 안내서입니다. 매 일차는 <b>개념 → 직접 만져 보는 시뮬레이션 → 다음 일차로의 연결</b> 순서로 이어지고, 앞 일차의 개념이 뒤 일차의 에이전트로 쌓여 갑니다.</p></div>
       <div class="tracks">${Object.values(DECK.tracks || {}).map((k) => `<span class="trk" style="--tc:${k.color}"><i></i>${k.label}</span>`).join("")}</div>
       <div class="path">${cards.join("")}</div>

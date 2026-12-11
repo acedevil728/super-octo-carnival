@@ -4,6 +4,7 @@ DECK.tracks = {
   rag: { label: "RAG", color: "#5eead4" },
   ft: { label: "파인튜닝", color: "#c084fc" },
   agent: { label: "에이전트", color: "#fbbf24" },
+  wrap: { label: "복습·실무", color: "#94a3b8" },
 };
 DECK.roadmap = [
   { n: 1, track: "llm", title: "LLM 원리와 한계, 프롬프트, Claude Code", desc: "모델이 어떻게 답을 만들고 어디서 틀리는지 보고, 업무 프롬프트 체인과 첫 Claude Code 작업을 만듭니다." },
@@ -15,4 +16,5 @@ DECK.roadmap = [
   { n: 7, track: "agent", title: "에이전트 구현: 도구 호출", desc: "1일차의 ‘생각→행동→관찰’ 루프를 도구 정의(input_schema)로 직접 구현합니다. ※ 예고 기준(변경될 수 있음)" },
   { n: 8, track: "agent", title: "에이전트에 Skill을 달고 팀에 내놓기까지", desc: "Skill로 절차를 파일에 남기고, 작성·검토 서브에이전트와 승인·상한·로그를 걸고, 공유 범위를 정합니다." },
   { n: 9, track: "agent", title: "멀티 에이전트 팀과 개인 캡스톤 착수", desc: "조사·작성·검토 서브에이전트와 MCP 도구로 팀을 꾸리고, 내 업무 과제의 처리 순서·평가셋·시작 결과로 캡스톤을 시작합니다." },
+  { n: 10, track: "wrap", title: "1~9일차 이론 복습과 현업 실무 팁", desc: "열흘의 핵심 이론을 순서대로 다시 짚고, 현업 첫 달에 쓸 조합·첫 과제 기준·첫 주 계획·계속 배우는 방법을 정리합니다." },
 ];
